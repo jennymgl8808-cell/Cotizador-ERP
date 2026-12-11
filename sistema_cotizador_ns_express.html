@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NS EXPRESS | Sistema de Cotizaciones Empresariales</title>
+  <!-- SheetJS para leer y exportar Excel con la estructura exacta -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- html2pdf para exportar el formato tamaño Carta a PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f294a;
+      --primary-dark: #091a30;
+      --accent: #f97316;
+      --accent-hover: #ea580c;
+      --bg: #eef2f6;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --success: #16a34a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); }
+
+    /* Barra superior */
+    .topbar {
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.18);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .brand-title { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 6px;
+      letter-spacing: 1px;
+      font-size: 16px;
+    }
+    .brand-title h1 { font-size: 17px; font-weight: 600; }
+    .brand-title small { display: block; font-size: 11px; color: #cbd5e1; }
+
+    .top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.18s;
+    }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-accent:hover { background: var(--accent-hover); }
+    .btn-light { background: #fff; color: var(--primary); }
+    .btn-light:hover { background: #f1f5f9; }
+    .btn-outline { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.4); }
+    .btn-outline:hover { background: rgba(255,255,255,0.12); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #15803d; }
+
+    /* Contenedor principal */
+    .workspace {
+      display: grid;
+      grid-template-columns: 470px 1fr;
+      gap: 20px;
+      padding: 20px;
+      max-width: 1650px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1150px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    /* Panel izquierdo de control */
+    .controls { display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: 0 2px 6px rgba(15, 41, 74, 0.06);
+      border: 1px solid #e2e8f0;
+    }
+    .card-header {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid var(--accent);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Tabs de Cotización A, B, C */
+    .quote-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .quote-tab {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--primary);
+      text-align: center;
+    }
+    .quote-tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+    label { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+    input, select, textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text);
+      background: #fff;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.15);
+    }
+
+    /* Botones de descuento */
+    .discount-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .disc-btn {
+      flex: 1;
+      min-width: 55px;
+      padding: 7px 6px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+      color: var(--primary);
+    }
+    .disc-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* Lista de partidas agregadas en editor */
+    .selected-items { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .item-row {
+      display: grid;
+      grid-template-columns: 1fr 68px 85px 28px;
+      gap: 6px;
+      align-items: center;
+      background: #f8fafc;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      font-size: 12px;
+    }
+    .item-row strong { display: block; color: var(--primary); font-size: 11.5px; }
+    .item-row small { color: var(--muted); font-size: 10.5px; }
+    .btn-del {
+      background: #fee2e2;
+      color: #dc2626;
+      border: none;
+      border-radius: 4px;
+      height: 26px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    /* Vista previa hoja tamaño CARTA (8.5in x 11in) */
+    .preview-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      overflow-x: auto;
+    }
+    .letter-sheet {
+      width: 8.5in;
+      min-height: 11in;
+      background: #ffffff;
+      padding: 0.45in 0.5in;
+      box-shadow: 0 10px 30px rgba(15, 41, 74, 0.16);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #1e293b;
+      position: relative;
+    }
+
+    /* Diseño formal interno del PDF */
+    .doc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 3px solid var(--primary);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+    .doc-logo-area { display: flex; align-items: center; gap: 14px; max-width: 62%; }
+    .doc-logo-img { max-height: 64px; max-width: 170px; object-fit: contain; }
+    .company-details h2 { font-size: 16px; color: var(--primary); font-weight: 800; letter-spacing: 0.3px; }
+    .company-details p { font-size: 10.5px; color: #475569; line-height: 1.35; }
+
+    .doc-meta-box {
+      text-align: right;
+      background: #f8fafc;
+      border-left: 4px solid var(--accent);
+      padding: 8px 12px;
+      border-radius: 4px;
+    }
+    .doc-meta-box .tag {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: 0.8px;
+    }
+    .doc-meta-box p { font-size: 10.5px; color: #334155; margin-top: 2px; }
+
+    /* Bloque Cliente y Constancia */
+    .client-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .info-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 9px 12px;
+      background: #ffffff;
+    }
+    .info-box-title {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--accent);
+      letter-spacing: 0.6px;
+      margin-bottom: 4px;
+    }
+    .info-box p { font-size: 11px; line-height: 1.4; color: #1e293b; }
+
+    /* Tabla de productos */
+    table.quote-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+      font-size: 10.5px;
+    }
+    table.quote-table thead th {
+      background: var(--primary);
+      color: #ffffff;
+      padding: 7px 6px;
+      text-align: left;
+      font-weight: 700;
+      font-size: 10px;
+      letter-spacing: 0.3px;
+    }
+    table.quote-table thead th.num,
+    table.quote-table tbody td.num { text-align: right; }
+    table.quote-table thead th.center,
+    table.quote-table tbody td.center { text-align: center; }
+    table.quote-table tbody td {
+      padding: 6px 6px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+    table.quote-table tbody tr:nth-child(even) { background: #f8fafc; }
+
+    /* Totales y Condiciones */
+    .bottom-section {
+      display: grid;
+      grid-template-columns: 1.35fr 0.9fr;
+      gap: 14px;
+      margin-top: 6px;
+    }
+    .conditions-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 9px 12px;
+      font-size: 10px;
+      line-height: 1.45;
+    }
+    .conditions-box h4 {
+      color: var(--primary);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+      border-bottom: 1px solid #cbd5e1;
+      padding-bottom: 3px;
+    }
+    .conditions-list { list-style: none; }
+    .conditions-list li strong { color: var(--primary); }
+
+    .totals-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      overflow: hidden;
+      font-size: 11px;
+    }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .total-row.discount { color: #dc2626; font-weight: 600; background: #fef2f2; }
+    .total-row.grand {
+      background: var(--primary);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+      border-bottom: none;
+    }
+    .total-row.grand span:last-child { color: #fdba74; }
+
+    .doc-footer {
+      margin-top: 18px;
+      padding-top: 10px;
+      border-top: 2px solid var(--accent);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      font-size: 10px;
+      color: #475569;
+    }
+    .signature-line {
+      width: 210px;
+      border-top: 1px solid #334155;
+      text-align: center;
+      padding-top: 4px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    /* Barra de envío rápido por correo */
+    .quick-mail-bar {
+      width: 8.5in;
+      max-width: 100%;
+      background: var(--card);
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+
+    /* Modal de notificación y clonación (sin alert/prompt nativos) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 41, 74, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 20px;
+      max-width: 400px;
+      width: 100%;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.25);
+      border-top: 4px solid var(--accent);
+    }
+    .modal-card h3 { color: var(--primary); font-size: 16px; margin-bottom: 8px; }
+    .modal-card p { font-size: 13px; color: #475569; margin-bottom: 14px; line-height: 1.4; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+    .toast-msg {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--primary);
+      color: #fff;
+      border-left: 4px solid var(--accent);
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.22);
+      z-index: 1000;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR -->
+  <header class="topbar">
+    <div class="brand-title">
+      <div class="brand-badge">NS EXPRESS</div>
+      <div>
+        <h1>Sistema Cotizador Empresarial</h1>
+        <small>Catálogo, Clientes y Condiciones sincronizados con Excel</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <label class="btn btn-light" style="cursor:pointer;">
+        📂 Cargar Excel (.xlsx)
+        <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" style="display:none;" />
+      </label>
+      <button type="button" class="btn btn-outline" onclick="descargarPlantillaExcel()">⬇️ Exportar Excel Estructura</button>
+      <button type="button" class="btn btn-accent" onclick="descargarPDF()">📄 Descargar PDF (Carta)</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- PANEL IZQUIERDO: CONFIGURACIÓN Y CAPTURA -->
+    <section class="controls">
+
+      <!-- SELECTOR DE VERSIÓN DE COTIZACIÓN (A, B, C) -->
+      <div class="card">
+        <div class="card-header">
+          <span>1. Propuestas / Versiones de Cotización</span>
+          <button type="button" class="btn btn-light" style="padding:3px 8px;font-size:11px;border:1px solid #cbd5e1;" onclick="abrirModalClonar()">📋 Duplicar actual</button>
+        </div>
+        <div class="quote-tabs" id="quoteTabs">
+          <button type="button" class="quote-tab active" onclick="cambiarVersion('A')">Cotización A</button>
+          <button type="button" class="quote-tab" onclick="cambiarVersion('B')">Cotización B</button>
+          <button type="button" class="quote-tab" onclick="cambiarVersion('C')">Cotización C</button>
+        </div>
+        <div class="grid-3">
+          <div class="form-group">
+            <label>Folio</label>
+            <input type="text" id="folioInput" value="COT-2026-001A" oninput="actualizarEstado()" />
+          </div>
+          <div class="form-group">
+            <label>Fecha</label>
+            <input type="date" id="fechaInput" oninput="actualizarEstado()" />
+          </div>
+          <div class="form-group">
+            <label>Moneda Cotización</label>
+            <select id="monedaSelect" onchange="actualizarEstado()"></select>
+          </div>
+        </div>
+      </div>
+
+      <!-- EMPRESA, LOGOTIPO Y SUCURSAL -->
+      <div class="card">
+        <div class="card-header">2. Empresa, Logotipo y Sucursal</div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Sucursal Emisora (desde Excel)</label>
+            <select id="sucursalSelect" onchange="aplicarDatosSucursal()"></select>
+          </div>
+          <div class="form-group">
+            <label>Subir Logotipo Propio</label>
+            <input type="file" id="logoInput" accept="image/*" style="padding:4px;" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Razón Social / Nombre Sucursal</label>
+            <input type="text" id="empresaNombre" value="NS EXPRESS - TEPATITLÁN, JALISCO" oninput="actualizarEstado()" />
+          </div>
+          <div class="form-group">
+            <label>RFC / Datos Fiscales Emisor</label>
+            <input type="text" id="empresaRfc" value="NEX210514AB9 | Régimen General de Ley" oninput="actualizarEstado()" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Dirección y Teléfono de Sucursal</label>
+          <input type="text" id="empresaDireccion" value="Tepatitlán de Morelos, Jalisco, México | Tel. (378) 782-0000 | ventas@nsexpress.com.mx" oninput="actualizarEstado()" />
+        </div>
+      </div>
+
+      <!-- CLIENTE Y CONSTANCIA FISCAL + CORREO -->
+      <div class="card">
+        <div class="card-header">3. Cliente y Constancia Fiscal</div>
+        <div class="form-group">
+          <label>Seleccionar Cliente (Hoja CLIENTES de Excel)</label>
+          <select id="clienteSelect" onchange="seleccionarClienteExcel()"></select>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Razón Social / Cliente</label>
+            <input type="text" id="clienteNombre" oninput="actualizarEstado()" />
+          </div>
+          <div class="form-group">
+            <label>RFC / Constancia Fiscal</label>
+            <input type="text" id="clienteRfc" placeholder="Ej. XAXX010101000" oninput="actualizarEstado()" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Correo Electrónico (Constancia / Envío)</label>
+            <input type="email" id="clienteCorreo" placeholder="cliente@empresa.com" oninput="actualizarEstado()" />
+          </div>
+          <div class="form-group">
+            <label>Atención / Contacto</label>
+            <input type="text" id="clienteAtencion" placeholder="Nombre del contacto" oninput="actualizarEstado()" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Ciudad y Estado</label>
+            <input type="text" id="clienteUbicacion" oninput="actualizarEstado()" />
+          </div>
+          <div class="form-group">
+            <label>Presentado Por (Ejecutivo)</label>
+            <input type="text" id="presentadoPor" oninput="actualizarEstado()" />
+          </div>
+        </div>
+      </div>
+
+      <!-- CATÁLOGO DE PRODUCTOS Y DESCUENTOS -->
+      <div class="card">
+        <div class="card-header">4. Productos / Servicios y Descuentos</div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Filtrar por División</label>
+            <select id="divisionFilter" onchange="renderSelectProductos()">
+              <option value="TODAS">TODAS LAS DIVISIONES</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Buscar Producto o Código</label>
+            <input type="text" id="busquedaProducto" placeholder="Ej. Comedero, Dosis, 0016..." oninput="renderSelectProductos()" />
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; margin-bottom:10px;">
+          <select id="productoSelect" style="flex:1;"></select>
+          <input type="number" id="cantidadInput" value="1" min="1" style="width:72px;" />
+          <button type="button" class="btn btn-accent" onclick="agregarProducto()">+ Agregar</button>
+        </div>
+
+        <label>Descuento Global Rápido</label>
+        <div class="discount-pills" style="margin:6px 0 10px;">
+          <button type="button" class="disc-btn active" data-disc="0" onclick="aplicarDescuento(0)">0%</button>
+          <button type="button" class="disc-btn" data-disc="5" onclick="aplicarDescuento(5)">5%</button>
+          <button type="button" class="disc-btn" data-disc="10" onclick="aplicarDescuento(10)">10%</button>
+          <button type="button" class="disc-btn" data-disc="20" onclick="aplicarDescuento(20)">20%</button>
+          <button type="button" class="disc-btn" data-disc="30" onclick="aplicarDescuento(30)">30%</button>
+        </div>
+
+        <div class="selected-items" id="listaPartidasEditor"></div>
+      </div>
+
+      <!-- CONDICIONES COMERCIALES (DESDE HOJA CONDICIONES) -->
+      <div class="card">
+        <div class="card-header">5. Condiciones Comerciales</div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Tiempo de Entrega</label>
+            <select id="tiempoEntregaSelect" onchange="actualizarEstado()"></select>
+          </div>
+          <div class="form-group">
+            <label>L.A.B. (Lugar de Entrega)</label>
+            <select id="labSelect" onchange="actualizarEstado()"></select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Condiciones de Pago</label>
+            <select id="pagoSelect" onchange="actualizarEstado()"></select>
+          </div>
+          <div class="form-group">
+            <label>Vigencia de Cotización</label>
+            <select id="vigenciaSelect" onchange="actualizarEstado()"></select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Garantías</label>
+            <select id="garantiaSelect" onchange="actualizarEstado()"></select>
+          </div>
+          <div class="form-group">
+            <label>Observaciones</label>
+            <select id="observacionSelect" onchange="actualizarEstado()"></select>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- PANEL DERECHO: VISTA PREVIA TAMAÑO CARTA + ACCESO RÁPIDO CORREO -->
+    <section class="preview-wrapper">
+      <!-- BARRA DE ENVÍO RÁPIDO A BANDEJA DE SALIDA -->
+      <div class="quick-mail-bar">
+        <div style="font-size:12.5px;">
+          <strong style="color:var(--primary);">Envío Rápido a Bandeja de Salida:</strong>
+          <span id="resumenEnvioTexto" style="color:var(--muted); margin-left:6px;">Selecciona una cotización (A, B o C)</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-light" style="border:1px solid #cbd5e1;" onclick="enviarPorCorreo('A')">✉️ Enviar Cotización A</button>
+          <button type="button" class="btn btn-light" style="border:1px solid #cbd5e1;" onclick="enviarPorCorreo('B')">✉️ Enviar Cotización B</button>
+          <button type="button" class="btn btn-light" style="border:1px solid #cbd5e1;" onclick="enviarPorCorreo('C')">✉️ Enviar Cotización C</button>
+          <button type="button" class="btn btn-success" onclick="enviarPorCorreo(versionActual)">🚀 Enviar Activa (<span id="lblActiva">A</span>)</button>
+        </div>
+      </div>
+
+      <!-- HOJA TAMAÑO CARTA -->
+      <div id="cotizacionPDF" class="letter-sheet">
+        <div>
+          <!-- ENCABEZADO -->
+          <div class="doc-header">
+            <div class="doc-logo-area">
+              <div id="logoContainer">
+                <!-- SVG Logo NS EXPRESS por defecto -->
+                <svg width="145" height="54" viewBox="0 0 220 80" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="2" y="6" width="216" height="68" rx="10" fill="#0f294a"/>
+                  <polygon points="18,18 52,18 42,62 8,62" fill="#f97316"/>
+                  <text x="19" y="49" fill="#ffffff" font-family="Arial Black, sans-serif" font-size="25" font-weight="900">NS</text>
+                  <text x="64" y="45" fill="#ffffff" font-family="Arial, sans-serif" font-size="24" font-weight="800" letter-spacing="1">EXPRESS</text>
+                  <rect x="64" y="52" width="136" height="4" rx="2" fill="#f97316"/>
+                </svg>
+              </div>
+              <div class="company-details">
+                <h2 id="prevEmpresaNombre">NS EXPRESS - TEPATITLÁN, JALISCO</h2>
+                <p id="prevEmpresaRfc">NEX210514AB9 | Régimen General de Ley</p>
+                <p id="prevEmpresaDireccion">Tepatitlán de Morelos, Jalisco, México | Tel. (378) 782-0000</p>
+              </div>
+            </div>
+            <div class="doc-meta-box">
+              <div class="tag">COTIZACIÓN <span id="prevVersionTag">A</span></div>
+              <p><strong>Folio:</strong> <span id="prevFolio">COT-2026-001A</span></p>
+              <p><strong>Fecha:</strong> <span id="prevFecha"></span></p>
+              <p><strong>Moneda:</strong> <span id="prevMoneda">PESOS MEXICANOS</span></p>
+            </div>
+          </div>
+
+          <!-- DATOS DEL CLIENTE Y CONSTANCIA -->
+          <div class="client-grid">
+            <div class="info-box">
+              <div class="info-box-title">Datos del Cliente / Receptor</div>
+              <p><strong id="prevClienteNombre">GRANJA D´LUNA</strong></p>
+              <p><strong>Atención:</strong> <span id="prevClienteAtencion">-</span></p>
+              <p><strong>Ubicación:</strong> <span id="prevClienteUbicacion">ATOTONILCO EL GRANDE, HIDALGO</span></p>
+            </div>
+            <div class="info-box">
+              <div class="info-box-title">Datos Fiscales y Contacto</div>
+              <p><strong>RFC / Constancia:</strong> <span id="prevClienteRfc">Por confirmar</span></p>
+              <p><strong>Correo Electrónico:</strong> <span id="prevClienteCorreo">Sin correo registrado</span></p>
+              <p><strong>Ejecutivo:</strong> <span id="prevPresentadoPor">PAMELA TORRES</span></p>
+            </div>
+          </div>
+
+          <!-- TABLA DE PARTIDAS -->
+          <table class="quote-table">
+            <thead>
+              <tr>
+                <th style="width:55px;">CÓDIGO</th>
+                <th style="width:75px;">DIVISIÓN</th>
+                <th>DESCRIPCIÓN</th>
+                <th class="center" style="width:50px;">UND</th>
+                <th class="center" style="width:45px;">CANT</th>
+                <th class="num" style="width:85px;">P. UNITARIO</th>
+                <th class="num" style="width:70px;">IVA</th>
+                <th class="num" style="width:92px;">IMPORTE</th>
+              </tr>
+            </thead>
+            <tbody id="prevTablaBody"></tbody>
+          </table>
+        </div>
+
+        <!-- CONDICIONES + TOTALES + FIRMA -->
+        <div>
+          <div class="bottom-section">
+            <div class="conditions-box">
+              <h4>Condiciones Comerciales</h4>
+              <ul class="conditions-list">
+                <li><strong>Sucursal:</strong> <span id="prevSucursal"></span></li>
+                <li><strong>Tiempo de Entrega:</strong> <span id="prevTiempoEntrega"></span></li>
+                <li><strong>L.A.B.:</strong> <span id="prevLab"></span></li>
+                <li><strong>Condiciones de Pago:</strong> <span id="prevPago"></span></li>
+                <li><strong>Vigencia:</strong> <span id="prevVigencia"></span></li>
+                <li><strong>Garantías:</strong> <span id="prevGarantia"></span></li>
+                <li><strong>Observaciones:</strong> <span id="prevObservacion"></span></li>
+              </ul>
+            </div>
+
+            <div class="totals-box">
+              <div class="total-row">
+                <span>Subtotal:</span>
+                <strong id="prevSubtotal">$0.00</strong>
+              </div>
+              <div class="total-row discount" id="rowDescuento" style="display:none;">
+                <span>Descuento (<span id="prevDescPct">0</span>%):</span>
+                <span id="prevDescuentoMonto">-$0.00</span>
+              </div>
+              <div class="total-row">
+                <span>IVA Trasladado:</span>
+                <span id="prevIva">$0.00</span>
+              </div>
+              <div class="total-row grand">
+                <span>TOTAL:</span>
+                <span id="prevTotal">$0.00</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="doc-footer">
+            <div>
+              <p><strong>NS EXPRESS</strong> — Soluciones en Equipamiento y Genética Porcina</p>
+              <p>Precios sujetos a disponibilidad y vigencia indicada en esta cotización.</p>
+            </div>
+            <div class="signature-line">
+              <span id="prevFirmaEjecutivo">PAMELA TORRES</span><br/>
+              <small style="font-weight:400;color:#64748b;">Asesor Comercial NS EXPRESS</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL PARA DUPLICAR ENTRE PROPUESTAS A, B O C -->
+  <div id="modalClonar" class="modal-backdrop">
+    <div class="modal-card">
+      <h3>Duplicar Cotización <span id="modalOrigenLetra">A</span></h3>
+      <p>Selecciona hacia qué pestaña deseas copiar todos los productos, cliente y condiciones de esta propuesta:</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-light" style="border:1px solid #cbd5e1;" onclick="cerrarModalClonar()">Cancelar</button>
+        <button type="button" class="btn btn-accent" onclick="ejecutarClonacion('A')">Copiar a A</button>
+        <button type="button" class="btn btn-accent" onclick="ejecutarClonacion('B')">Copiar a B</button>
+        <button type="button" class="btn btn-accent" onclick="ejecutarClonacion('C')">Copiar a C</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTIFICACIÓN FLOTANTE -->
+  <div id="toastMsg" class="toast-msg"></div>
+
+  <script>
+    // =========================================================================
+    // DATOS PRECARGADOS DESDE "LISTAS DE PRECIO NS EXPRESS EN SISTEMA.xlsx"
+    // =========================================================================
+    let catalogoProductos = [
+      {"codigo":"0001","division":"EQUIPO","descripcion":"COMEDERO 2 PROTECCIONES","unidad":"PZA","precio":1771.68,"tasaIva":0.16,"moneda":"MXN","stock":150},
+      {"codigo":"0002","division":"EQUIPO","descripcion":"COMEDEROS INOX PONCHADO GRANDE (CON DETALLES)","unidad":"PZA","precio":944.88,"tasaIva":0.16,"moneda":"MXN","stock":177},
+      {"codigo":"0003","division":"EQUIPO","descripcion":"MINITAINER","unidad":"PZA","precio":2046.52,"tasaIva":0.16,"moneda":"MXN","stock":47},
+      {"codigo":"0004","division":"EQUIPO","descripcion":"MINIHOPER","unidad":"PZA","precio":1496.0,"tasaIva":0.16,"moneda":"MXN","stock":8},
+      {"codigo":"0005","division":"EQUIPO","descripcion":"BEBEDERO MIDI DESTETE","unidad":"PZA","precio":518.36,"tasaIva":0.16,"moneda":"MXN","stock":38},
+      {"codigo":"0006","division":"EQUIPO","descripcion":"BEBEDERO MINI 1a. EDAD","unidad":"PZA","precio":424.5,"tasaIva":0.16,"moneda":"MXN","stock":11},
+      {"codigo":"0007","division":"EQUIPO","descripcion":"FEEDING BALL (SOPORTE PLÁSTICO)","unidad":"PZA","precio":1768.28,"tasaIva":0.16,"moneda":"MXN","stock":17},
+      {"codigo":"0008","division":"EQUIPO","descripcion":"SLAT 600X500 CIEGO ROTECNA","unidad":"PZA","precio":717.38,"tasaIva":0.16,"moneda":"MXN","stock":12},
+      {"codigo":"0009","division":"EQUIPO","descripcion":"SLAT 600X600 DESTETE (Algunos no son Rotecna)","unidad":"PZA","precio":663.4,"tasaIva":0.16,"moneda":"MXN","stock":35},
+      {"codigo":"0010","division":"EQUIPO","descripcion":"SLAT 600X800 CIEGO ROTECNA","unidad":"PZA","precio":1035.0,"tasaIva":0.16,"moneda":"MXN","stock":20},
+      {"codigo":"0011","division":"EQUIPO","descripcion":"SLAT 200X400 DESTETE ROTECNA","unidad":"PZA","precio":221.14,"tasaIva":0.16,"moneda":"MXN","stock":13},
+      {"codigo":"0012","division":"EQUIPO","descripcion":"SLAT 600X200 DETETE ROTECNA","unidad":"PZA","precio":279.98,"tasaIva":0.16,"moneda":"MXN","stock":20},
+      {"codigo":"0013","division":"EQUIPO","descripcion":"PORTALÁMPARA (AMÉRICA) ESTÁNDAR","unidad":"PZA","precio":1019.9,"tasaIva":0.16,"moneda":"MXN","stock":130},
+      {"codigo":"0014","division":"EQUIPO","descripcion":"NI-2 MÓVIL 50 OPEN DOBLE","unidad":"PZA","precio":6051.7,"tasaIva":0.16,"moneda":"MXN","stock":31},
+      {"codigo":"0015","division":"EQUIPO","descripcion":"CINTA PARA MEDIR GANADO (PESO)","unidad":"PZA","precio":720.0,"tasaIva":0.16,"moneda":"MXN","stock":13},
+      {"codigo":"0016","division":"EQUIPO","descripcion":"SWING R3","unidad":"PZA","precio":13793.1,"tasaIva":0.16,"moneda":"MXN","stock":6},
+      {"codigo":"0017","division":"EQUIPO","descripcion":"BOMBILLA INFRAROJA, 175 W (110 V)","unidad":"PZA","precio":368.4,"tasaIva":0.16,"moneda":"MXN","stock":16},
+      {"codigo":"0018","division":"EQUIPO","descripcion":"EASY PAN","unidad":"PZA","precio":439.4,"tasaIva":0.16,"moneda":"MXN","stock":40},
+      {"codigo":"0019","division":"EQUIPO","descripcion":"COM MASTER BOOST S/H 2B DOBLES INOX S400","unidad":"PZA","precio":9962.62,"tasaIva":0.16,"moneda":"MXN","stock":11},
+      {"codigo":"0020","division":"EQUIPO","descripcion":"CHUPONES 3/8 PARA COMEDERO","unidad":"PZA","precio":118.18,"tasaIva":0.16,"moneda":"MXN","stock":500},
+      {"codigo":"0021","division":"EQUIPO","descripcion":"BEBEDERO INOXIDABLE CAZOLETA SS304/220","unidad":"PZA","precio":435.34,"tasaIva":0.16,"moneda":"MXN","stock":60},
+      {"codigo":"0022","division":"EQUIPO","descripcion":"PERFIL PVC 500 mm LISO/LISO 1.80 m","unidad":"PZA","precio":1033.36,"tasaIva":0.16,"moneda":"MXN","stock":39},
+      {"codigo":"0023","division":"EQUIPO","descripcion":"VENTILADOR RECIRCULADOR 36\" 0.5HP 3PH 220V 60Hz","unidad":"PZA","precio":11205.42,"tasaIva":0.16,"moneda":"MXN","stock":25},
+      {"codigo":"0024","division":"EQUIPO","descripcion":"CUARZO 175W - 127V","unidad":"PZA","precio":179.52,"tasaIva":0.16,"moneda":"MXN","stock":100},
+      {"codigo":"0025","division":"EQUIPO","descripcion":"CHESS 600 600x600 mm MIK DESTETE","unidad":"PZA","precio":642.16,"tasaIva":0.16,"moneda":"MXN","stock":100},
+      {"codigo":"0026","division":"GENETICA","descripcion":"DOSIS LANDRACE","unidad":"UNIDAD","precio":2260.0,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0027","division":"GENETICA","descripcion":"DOSIS LARGUE WHITE","unidad":"UNIDAD","precio":2260.0,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0028","division":"GENETICA","descripcion":"DOSIS MAXTER (PIETRAIN)","unidad":"UNIDAD","precio":231.25,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0029","division":"GENETICA","descripcion":"DOSIS MAGNUS (DUROC)","unidad":"UNIDAD","precio":231.25,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0030","division":"GENETICA","descripcion":"DOSIS LD (DANISH)","unidad":"UNIDAD","precio":2260.0,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0031","division":"GENETICA","descripcion":"DOSIS YORK (DANISH)","unidad":"UNIDAD","precio":2260.0,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0032","division":"GENETICA","descripcion":"DOSISDUROC (DANISH)","unidad":"UNIDAD","precio":231.25,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0033","division":"GENETICA","descripcion":"PIPETAS","unidad":"UNIDAD","precio":21.875,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0034","division":"GENETICA","descripcion":"ENVÍO","unidad":"UNIDAD","precio":906.25,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0035","division":"GENETICA","descripcion":"EMBALAJE","unidad":"UNIDAD","precio":253.75,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0036","division":"GENETICA","descripcion":"HEMBRA HYPOR GGP/GP Biohypor","unidad":"UNIDAD","precio":495.0,"tasaIva":0.0,"moneda":"USD","stock":null},
+      {"codigo":"0037","division":"GENETICA","descripcion":"HEMBRA HYPOR GP NACIONAL (70 a 90kg) - inc. Easyhypor","unidad":"UNIDAD","precio":16500.0,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0038","division":"GENETICA","descripcion":"HEMBRA NEXUS 100 NACIONAL (70 a 90kg)","unidad":"UNIDAD","precio":3195.0,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0039","division":"GENETICA","descripcion":"MACHO TERMINAL HYPOR MAXTER E HYPOR MAGNUS","unidad":"UNIDAD","precio":105000.0,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0040","division":"GENETICA","descripcion":"MACHO TERMINAL DANISH DUROC","unidad":"UNIDAD","precio":125000.0,"tasaIva":0.0,"moneda":"MXN","stock":null},
+      {"codigo":"0041","division":"GENETICA","descripcion":"FLETE","unidad":"UNIDAD","precio":0.0,"tasaIva":0.0,"moneda":"MXN","stock":null}
+    ];
+
+    let catalogoClientes = [
+      {"cliente":"GRANJA D´LUNA","atencion":"","ciudad":"ATOTONILCO EL GRANDE","estado":"HIDALGO","presentadoPor":"PAMELA TORRES","rfc":"","correo":""},
+      {"cliente":"GRANJA MONTES","atencion":"","ciudad":"CUYOCAO","estado":"HIDALGO","presentadoPor":"PAMELA TORRES","rfc":"","correo":""},
+      {"cliente":"ROBERTO NUÑEZ GARCIA","atencion":"","ciudad":"IXMIQUILPAN","estado":"HIDALGO","presentadoPor":"PAMELA TORRES","rfc":"","correo":""},
+      {"cliente":"GIOVANI AMADOR","atencion":"","ciudad":"TULANCINGO","estado":"HIDALGO","presentadoPor":"PAMELA TORRES","rfc":"","correo":""},
+      {"cliente":"GRANJA PORCINA MENDOZA","atencion":"","ciudad":"TULA DE ALLENDE","estado":"HIDALGO","presentadoPor":"PAMELA TORRES","rfc":"","correo":""},
+      {"cliente":"MA. CAROLINA CABRERA CABRERA","atencion":"","ciudad":"EZEQUIEL MONTES","estado":"QUERETARO","presentadoPor":"GUADALUPE CRUZ","rfc":"","correo":""},
+      {"cliente":"RUBEN GUEVARA VILLEDA","atencion":"","ciudad":"EZEQUIEL MONTES","estado":"QUERETARO","presentadoPor":"GUADALUPE CRUZ","rfc":"","correo":""},
+      {"cliente":"CRISTINA VEGA OCAMPO","atencion":"","ciudad":"EZEQUIEL MONTES","estado":"QUERETARO","presentadoPor":"GUADALUPE CRUZ","rfc":"","correo":""},
+      {"cliente":"MA. ELENA SERVIEN CHAVARRIA","atencion":"","ciudad":"HUIMILPAN","estado":"QUERETARO","presentadoPor":"GUADALUPE CRUZ","rfc":"","correo":""},
+      {"cliente":"ALFONSO SOTO PESQUERA","atencion":"","ciudad":"HUIMILPAN","estado":"QUERETARO","presentadoPor":"GUADALUPE CRUZ","rfc":"","correo":""},
+      {"cliente":"ALMACENES JUPESA","atencion":"","ciudad":"JALISCO","estado":"JALISCO","presentadoPor":"JENNIFER GÓMEZ","rfc":"","correo":""},
+      {"cliente":"ALFONOSO BARAJAS","atencion":"","ciudad":"JALISCO","estado":"JALISCO","presentadoPor":"JENNIFER GÓMEZ","rfc":"","correo":""},
+      {"cliente":"ANTONIO CONTRERAS","atencion":"","ciudad":"JALISCO","estado":"JALISCO","presentadoPor":"JENNIFER GÓMEZ","rfc":"","correo":""},
+      {"cliente":"BENJAMIN DUARTE","atencion":"","ciudad":"JALISCO","estado":"JALISCO","presentadoPor":"JENNIFER GÓMEZ","rfc":"","correo":""},
+      {"cliente":"SOCIEDAD FLORES ALVARES","atencion":"","ciudad":"JALISCO","estado":"JALISCO","presentadoPor":"JENNIFER GÓMEZ","rfc":"","correo":""}
+    ];
+
+    let catalogoCondiciones = {
+      sucursales: ["TEPATITLÁN, JALISCO", "CENTRAL DE ABASTOS, PUEBLA", "RESURECCIÓN, PUEBLA"],
+      tiemposEntrega: ["INMEDIATO", "1 SEMANA", "6 SEMANAS", "10 A 12 SEMANAS"],
+      lab: ["TEPATITLÁN, JALISCO", "CENTRAL DE ABASTOS, PUEBLA", "RESURECCIÓN, PUEBLA", "DESTINO CLIENTE"],
+      condicionesPago: ["CONTADO", "CRÉDITO 7 DÍAS", "CRÉDITO 15 DÍAS", "50% ANTICIPO 50% ANTES DE LA ENTREGA", "50% ANTICIPO 30% IMPORTACIÓN 20% PREVIO A LA ENTREGA"],
+      monedas: ["PESOS MEXICANOS", "DOLARES AMERICANOS"],
+      vigencias: ["7 DÍAS", "15 DÍAS", "30 DÍAS"],
+      observaciones: ["Esta cotización NO incluye Instalación", "Existencia de materiales sujeta a venta"],
+      garantias: ["OPCION 1", "OPCION 2", "OPCION 3"]
+    };
+
+    const datosSucursalMap = {
+      "TEPATITLÁN, JALISCO": {
+        nombre: "NS EXPRESS - SUCURSAL TEPATITLÁN, JALISCO",
+        rfc: "NEX210514AB9 | Matriz Altos de Jalisco",
+        direccion: "Tepatitlán de Morelos, Jalisco, México | Tel. (378) 782-0000 | ventas.tepa@nsexpress.com.mx"
+      },
+      "CENTRAL DE ABASTOS, PUEBLA": {
+        nombre: "NS EXPRESS - CENTRAL DE ABASTOS, PUEBLA",
+        rfc: "NEX210514AB9 | Sucursal Central de Abastos",
+        direccion: "Central de Abastos, Puebla, Puebla | Tel. (222) 288-0000 | ventas.abastos@nsexpress.com.mx"
+      },
+      "RESURECCIÓN, PUEBLA": {
+        nombre: "NS EXPRESS - SUCURSAL RESURRECCIÓN, PUEBLA",
+        rfc: "NEX210514AB9 | Parque Industrial Resurrección",
+        direccion: "Zona Industrial La Resurrección, Puebla, Pue. | Tel. (222) 222-0000 | ventas.puebla@nsexpress.com.mx"
+      }
+    };
+
+    const hoy = new Date().toISOString().split('T')[0];
+    let versionActual = 'A';
+
+    function mostrarToast(texto) {
+      const el = document.getElementById('toastMsg');
+      el.textContent = texto;
+      el.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3500);
+    }
+
+    function crearEstadoBase(letra, descDefault, itemsDefault) {
+      return {
+        folio: `COT-2026-001${letra}`,
+        fecha: hoy,
+        moneda: "PESOS MEXICANOS",
+        sucursal: "TEPATITLÁN, JALISCO",
+        empresaNombre: "NS EXPRESS - SUCURSAL TEPATITLÁN, JALISCO",
+        empresaRfc: "NEX210514AB9 | Matriz Altos de Jalisco",
+        empresaDireccion: "Tepatitlán de Morelos, Jalisco, México | Tel. (378) 782-0000 | ventas.tepa@nsexpress.com.mx",
+        clienteIdx: 0,
+        clienteNombre: "GRANJA D´LUNA",
+        clienteRfc: "",
+        clienteCorreo: "",
+        clienteAtencion: "",
+        clienteUbicacion: "ATOTONILCO EL GRANDE, HIDALGO",
+        presentadoPor: "PAMELA TORRES",
+        descuento: descDefault,
+        tiempoEntrega: "INMEDIATO",
+        lab: "TEPATITLÁN, JALISCO",
+        pago: "CONTADO",
+        vigencia: "15 DÍAS",
+        garantia: "OPCION 1",
+        observacion: "Esta cotización NO incluye Instalación",
+        partidas: itemsDefault
+      };
+    }
+
+    let cotizaciones = {
+      A: crearEstadoBase('A', 0, [
+        { ...catalogoProductos[0], cantidad: 4 },
+        { ...catalogoProductos[4], cantidad: 6 }
+      ]),
+      B: crearEstadoBase('B', 10, [
+        { ...catalogoProductos[0], cantidad: 10 },
+        { ...catalogoProductos[15], cantidad: 2 }
+      ]),
+      C: crearEstadoBase('C', 20, [
+        { ...catalogoProductos[25], cantidad: 15 },
+        { ...catalogoProductos[32], cantidad: 30 }
+      ])
+    };
+
+    function fmtMoney(num) {
+      return '$' + Number(num || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function inicializarUI() {
+      poblarSelect('sucursalSelect', catalogoCondiciones.sucursales);
+      poblarSelect('monedaSelect', catalogoCondiciones.monedas);
+      poblarSelect('tiempoEntregaSelect', catalogoCondiciones.tiemposEntrega);
+      poblarSelect('labSelect', catalogoCondiciones.lab);
+      poblarSelect('pagoSelect', catalogoCondiciones.condicionesPago);
+      poblarSelect('vigenciaSelect', catalogoCondiciones.vigencias);
+      poblarSelect('garantiaSelect', catalogoCondiciones.garantias);
+      poblarSelect('observacionSelect', catalogoCondiciones.observaciones);
+
+      const cSel = document.getElementById('clienteSelect');
+      cSel.innerHTML = catalogoClientes.map((c, idx) =>
+        `<option value="${idx}">${c.cliente} (${c.ciudad}, ${c.estado})</option>`
+      ).join('');
+
+      const divisiones = ['TODAS', ...new Set(catalogoProductos.map(p => p.division))];
+      document.getElementById('divisionFilter').innerHTML = divisiones.map(d =>
+        `<option value="${d}">${d}</option>`
+      ).join('');
+
+      renderSelectProductos();
+      cargarVersionEnFormulario(versionActual);
+    }
+
+    function poblarSelect(id, arr) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.innerHTML = arr.map(v => `<option value="${v}">${v}</option>`).join('');
+    }
+
+    function renderSelectProductos() {
+      const div = document.getElementById('divisionFilter').value;
+      const q = document.getElementById('busquedaProducto').value.toLowerCase().trim();
+      const filtrados = catalogoProductos.filter(p => {
+        const matchDiv = div === 'TODAS' || p.division === div;
+        const matchText = !q || p.descripcion.toLowerCase().includes(q) || p.codigo.toLowerCase().includes(q);
+        return matchDiv && matchText;
+      });
+      document.getElementById('productoSelect').innerHTML = filtrados.map(p =>
+        `<option value="${p.codigo}">[${p.codigo}] ${p.descripcion} — ${fmtMoney(p.precio)} ${p.moneda}</option>`
+      ).join('');
+    }
+
+    function cambiarVersion(letra) {
+      versionActual = letra;
+      document.querySelectorAll('.quote-tab').forEach((btn, idx) => {
+        btn.classList.toggle('active', ['A','B','C'][idx] === letra);
+      });
+      document.getElementById('lblActiva').textContent = letra;
+      cargarVersionEnFormulario(letra);
+    }
+
+    function abrirModalClonar() {
+      document.getElementById('modalOrigenLetra').textContent = versionActual;
+      document.getElementById('modalClonar').classList.add('open');
+    }
+
+    function cerrarModalClonar() {
+      document.getElementById('modalClonar').classList.remove('open');
+    }
+
+    function ejecutarClonacion(destino) {
+      cotizaciones[destino] = JSON.parse(JSON.stringify(cotizaciones[versionActual]));
+      cotizaciones[destino].folio = cotizaciones[destino].folio.replace(/[ABC]$/, '') + destino;
+      cerrarModalClonar();
+      cambiarVersion(destino);
+      mostrarToast(`Cotización duplicada correctamente en la pestaña ${destino}.`);
+    }
+
+    function cargarVersionEnFormulario(letra) {
+      const st = cotizaciones[letra];
+      document.getElementById('folioInput').value = st.folio;
+      document.getElementById('fechaInput').value = st.fecha;
+      document.getElementById('monedaSelect').value = st.moneda;
+      document.getElementById('sucursalSelect').value = st.sucursal;
+      document.getElementById('empresaNombre').value = st.empresaNombre;
+      document.getElementById('empresaRfc').value = st.empresaRfc;
+      document.getElementById('empresaDireccion').value = st.empresaDireccion;
+      document.getElementById('clienteSelect').value = st.clienteIdx;
+      document.getElementById('clienteNombre').value = st.clienteNombre;
+      document.getElementById('clienteRfc').value = st.clienteRfc;
+      document.getElementById('clienteCorreo').value = st.clienteCorreo;
+      document.getElementById('clienteAtencion').value = st.clienteAtencion;
+      document.getElementById('clienteUbicacion').value = st.clienteUbicacion;
+      document.getElementById('presentadoPor').value = st.presentadoPor;
+      document.getElementById('tiempoEntregaSelect').value = st.tiempoEntrega;
+      document.getElementById('labSelect').value = st.lab;
+      document.getElementById('pagoSelect').value = st.pago;
+      document.getElementById('vigenciaSelect').value = st.vigencia;
+      document.getElementById('garantiaSelect').value = st.garantia;
+      document.getElementById('observacionSelect').value = st.observacion;
+
+      document.querySelectorAll('.disc-btn').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.disc) === st.descuento);
+      });
+
+      renderPartidasEditor();
+      renderVistaPrevia();
+    }
+
+    function aplicarDatosSucursal() {
+      const suc = document.getElementById('sucursalSelect').value;
+      const info = datosSucursalMap[suc] || {
+        nombre: `NS EXPRESS - ${suc}`,
+        rfc: "NEX210514AB9 | Régimen General de Ley",
+        direccion: `${suc} | ventas@nsexpress.com.mx`
+      };
+      document.getElementById('empresaNombre').value = info.nombre;
+      document.getElementById('empresaRfc').value = info.rfc;
+      document.getElementById('empresaDireccion').value = info.direccion;
+      document.getElementById('labSelect').value = suc;
+      actualizarEstado();
+    }
+
+    function seleccionarClienteExcel() {
+      const idx = Number(document.getElementById('clienteSelect').value);
+      const c = catalogoClientes[idx];
+      if (!c) return;
+      const st = cotizaciones[versionActual];
+      st.clienteIdx = idx;
+      document.getElementById('clienteNombre').value = c.cliente;
+      document.getElementById('clienteAtencion').value = c.atencion || '';
+      document.getElementById('clienteUbicacion').value = [c.ciudad, c.estado].filter(Boolean).join(', ');
+      document.getElementById('presentadoPor').value = c.presentadoPor || '';
+      document.getElementById('clienteRfc').value = c.rfc || '';
+      document.getElementById('clienteCorreo').value = c.correo || '';
+      actualizarEstado();
+    }
+
+    function actualizarEstado() {
+      const st = cotizaciones[versionActual];
+      st.folio = document.getElementById('folioInput').value;
+      st.fecha = document.getElementById('fechaInput').value;
+      st.moneda = document.getElementById('monedaSelect').value;
+      st.sucursal = document.getElementById('sucursalSelect').value;
+      st.empresaNombre = document.getElementById('empresaNombre').value;
+      st.empresaRfc = document.getElementById('empresaRfc').value;
+      st.empresaDireccion = document.getElementById('empresaDireccion').value;
+      st.clienteNombre = document.getElementById('clienteNombre').value;
+      st.clienteRfc = document.getElementById('clienteRfc').value;
+      st.clienteCorreo = document.getElementById('clienteCorreo').value;
+      st.clienteAtencion = document.getElementById('clienteAtencion').value;
+      st.clienteUbicacion = document.getElementById('clienteUbicacion').value;
+      st.presentadoPor = document.getElementById('presentadoPor').value;
+      st.tiempoEntrega = document.getElementById('tiempoEntregaSelect').value;
+      st.lab = document.getElementById('labSelect').value;
+      st.pago = document.getElementById('pagoSelect').value;
+      st.vigencia = document.getElementById('vigenciaSelect').value;
+      st.garantia = document.getElementById('garantiaSelect').value;
+      st.observacion = document.getElementById('observacionSelect').value;
+
+      if (catalogoClientes[st.clienteIdx]) {
+        catalogoClientes[st.clienteIdx].correo = st.clienteCorreo;
+        catalogoClientes[st.clienteIdx].rfc = st.clienteRfc;
+      }
+      renderVistaPrevia();
+    }
+
+    function agregarProducto() {
+      const code = document.getElementById('productoSelect').value;
+      const cant = Math.max(1, Number(document.getElementById('cantidadInput').value) || 1);
+      const prod = catalogoProductos.find(p => p.codigo === code);
+      if (!prod) return;
+
+      const st = cotizaciones[versionActual];
+      const existente = st.partidas.find(item => item.codigo === code);
+      if (existente) {
+        existente.cantidad += cant;
+      } else {
+        st.partidas.push({ ...prod, cantidad: cant });
+      }
+      renderPartidasEditor();
+      renderVistaPrevia();
+    }
+
+    function cambiarCantidadPartida(idx, val) {
+      const st = cotizaciones[versionActual];
+      st.partidas[idx].cantidad = Math.max(0.01, Number(val) || 1);
+      renderVistaPrevia();
+    }
+
+    function cambiarPrecioPartida(idx, val) {
+      const st = cotizaciones[versionActual];
+      st.partidas[idx].precio = Math.max(0, Number(val) || 0);
+      renderVistaPrevia();
+    }
+
+    function eliminarPartida(idx) {
+      cotizaciones[versionActual].partidas.splice(idx, 1);
+      renderPartidasEditor();
+      renderVistaPrevia();
+    }
+
+    function aplicarDescuento(pct) {
+      cotizaciones[versionActual].descuento = pct;
+      document.querySelectorAll('.disc-btn').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.disc) === pct);
+      });
+      renderVistaPrevia();
+    }
+
+    function renderPartidasEditor() {
+      const st = cotizaciones[versionActual];
+      const cont = document.getElementById('listaPartidasEditor');
+      if (!st.partidas.length) {
+        cont.innerHTML = `<p style="font-size:12px;color:#64748b;text-align:center;padding:10px;">Sin productos agregados en Cotización ${versionActual}.</p>`;
+        return;
+      }
+      cont.innerHTML = st.partidas.map((item, idx) => `
+        <div class="item-row">
+          <div>
+            <strong>[${item.codigo}] ${item.descripcion}</strong>
+            <small>${item.division} | IVA: ${(item.tasaIva * 100).toFixed(0)}%</small>
+          </div>
+          <input type="number" value="${item.cantidad}" min="1" step="1" title="Cantidad" onchange="cambiarCantidadPartida(${idx}, this.value)" />
+          <input type="number" value="${item.precio}" min="0" step="0.01" title="Precio Unitario" onchange="cambiarPrecioPartida(${idx}, this.value)" />
+          <button type="button" class="btn-del" onclick="eliminarPartida(${idx})" title="Quitar">×</button>
+        </div>
+      `).join('');
+    }
+
+    function calcularTotales(st) {
+      let subtotal = 0;
+      let ivaTotal = 0;
+      const factorDesc = 1 - (st.descuento / 100);
+
+      st.partidas.forEach(item => {
+        const importeLinea = item.precio * item.cantidad;
+        subtotal += importeLinea;
+        ivaTotal += (importeLinea * factorDesc) * item.tasaIva;
+      });
+
+      const descuentoMonto = subtotal * (st.descuento / 100);
+      const total = (subtotal - descuentoMonto) + ivaTotal;
+      return { subtotal, descuentoMonto, ivaTotal, total };
+    }
+
+    function renderVistaPrevia() {
+      const st = cotizaciones[versionActual];
+      document.getElementById('prevVersionTag').textContent = versionActual;
+      document.getElementById('prevFolio').textContent = st.folio;
+      document.getElementById('prevFecha').textContent = st.fecha;
+      document.getElementById('prevMoneda').textContent = st.moneda;
+
+      document.getElementById('prevEmpresaNombre').textContent = st.empresaNombre;
+      document.getElementById('prevEmpresaRfc').textContent = st.empresaRfc;
+      document.getElementById('prevEmpresaDireccion').textContent = st.empresaDireccion;
+
+      document.getElementById('prevClienteNombre').textContent = st.clienteNombre || 'CLIENTE MOSTRADOR';
+      document.getElementById('prevClienteAtencion').textContent = st.clienteAtencion || 'A quien corresponda';
+      document.getElementById('prevClienteUbicacion').textContent = st.clienteUbicacion || '-';
+      document.getElementById('prevClienteRfc').textContent = st.clienteRfc || 'Por confirmar';
+      document.getElementById('prevClienteCorreo').textContent = st.clienteCorreo || 'No especificado';
+      document.getElementById('prevPresentadoPor').textContent = st.presentadoPor || 'Ventas NS EXPRESS';
+      document.getElementById('prevFirmaEjecutivo').textContent = st.presentadoPor || 'Ventas NS EXPRESS';
+
+      document.getElementById('prevSucursal').textContent = st.sucursal;
+      document.getElementById('prevTiempoEntrega').textContent = st.tiempoEntrega;
+      document.getElementById('prevLab').textContent = st.lab;
+      document.getElementById('prevPago').textContent = st.pago;
+      document.getElementById('prevVigencia').textContent = st.vigencia;
+      document.getElementById('prevGarantia').textContent = st.garantia;
+      document.getElementById('prevObservacion').textContent = st.observacion;
+
+      const tbody = document.getElementById('prevTablaBody');
+      if (!st.partidas.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:18px;color:#64748b;">Agrega productos o servicios desde el panel izquierdo.</td></tr>`;
+      } else {
+        tbody.innerHTML = st.partidas.map(item => {
+          const imp = item.precio * item.cantidad;
+          const ivaLinea = imp * item.tasaIva;
+          return `
+            <tr>
+              <td><strong>${item.codigo}</strong></td>
+              <td>${item.division}</td>
+              <td>${item.descripcion}</td>
+              <td class="center">${item.unidad}</td>
+              <td class="center">${item.cantidad}</td>
+              <td class="num">${fmtMoney(item.precio)}</td>
+              <td class="num">${fmtMoney(ivaLinea)}</td>
+              <td class="num"><strong>${fmtMoney(imp)}</strong></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const tot = calcularTotales(st);
+      document.getElementById('prevSubtotal').textContent = fmtMoney(tot.subtotal);
+      if (st.descuento > 0) {
+        document.getElementById('rowDescuento').style.display = 'flex';
+        document.getElementById('prevDescPct').textContent = st.descuento;
+        document.getElementById('prevDescuentoMonto').textContent = '-' + fmtMoney(tot.descuentoMonto);
+      } else {
+        document.getElementById('rowDescuento').style.display = 'none';
+      }
+      document.getElementById('prevIva').textContent = fmtMoney(tot.ivaTotal);
+      document.getElementById('prevTotal').textContent = fmtMoney(tot.total);
+
+      document.getElementById('resumenEnvioTexto').textContent =
+        `Destinatario: ${st.clienteCorreo || '(sin correo)'} | Total Cot. ${versionActual}: ${fmtMoney(tot.total)}`;
+    }
+
+    // =========================================================================
+    // SUBIDA DE LOGOTIPO PERSONALIZADO
+    // =========================================================================
+    document.getElementById('logoInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        document.getElementById('logoContainer').innerHTML =
+          `<img src="${ev.target.result}" class="doc-logo-img" alt="Logo Empresa" />`;
+        mostrarToast("Logotipo actualizado correctamente.");
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // =========================================================================
+    // LECTURA Y EXPORTACIÓN DE EXCEL CON LA ESTRUCTURA EXACTA DEL USUARIO
+    // =========================================================================
+    document.getElementById('excelInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+
+        // 1. LISTA DE PRECIOS
+        const sheetPrecios = wb.Sheets['LISTA DE PRECIOS'] || wb.Sheets[wb.SheetNames[0]];
+        if (sheetPrecios) {
+          const rows = XLSX.utils.sheet_to_json(sheetPrecios, { defval: '' });
+          const nuevosProd = [];
+          rows.forEach((r, i) => {
+            const desc = String(r['DESCRIPCIÓN'] || r['DESCRIPCION'] || '').trim();
+            if (!desc) return;
+            let cod = String(r['CÓDIGO'] || r['CODIGO'] || (i + 1)).trim();
+            if (/^\d+$/.test(cod)) cod = cod.padStart(4, '0');
+            const precio = parseFloat(r['PRECIO']) || 0;
+            const iva = parseFloat(r['IVA']) || 0;
+            nuevosProd.push({
+              codigo: cod,
+              division: String(r['DIVISIÓN'] || r['DIVISION'] || 'GENERAL').trim(),
+              descripcion: desc,
+              unidad: String(r['UNIDAD DE MEDIDA'] || 'PZA').trim(),
+              precio: precio,
+              tasaIva: iva > 0 ? 0.16 : 0,
+              moneda: String(r['MONEDA'] || 'MXN').trim(),
+              stock: r['STOCK'] === '' ? null : Number(r['STOCK'])
+            });
+          });
+          if (nuevosProd.length) catalogoProductos = nuevosProd;
+        }
+
+        // 2. CLIENTES
+        const sheetClientes = wb.Sheets['CLIENTES'];
+        if (sheetClientes) {
+          const rows = XLSX.utils.sheet_to_json(sheetClientes, { defval: '' });
+          const nuevosCli = [];
+          rows.forEach(r => {
+            const nombre = String(r['CLIENTE'] || '').trim();
+            if (!nombre) return;
+            nuevosCli.push({
+              cliente: nombre,
+              atencion: String(r['ATENCIÓN'] || r['ATENCION'] || '').trim(),
+              ciudad: String(r['CIUDAD'] || '').trim(),
+              estado: String(r['ESTADO'] || '').trim(),
+              presentadoPor: String(r['PRESENTADO POR'] || '').trim(),
+              rfc: String(r['RFC'] || r['CONSTANCIA'] || '').trim(),
+              correo: String(r['CORREO'] || r['EMAIL'] || '').trim()
+            });
+          });
+          if (nuevosCli.length) catalogoClientes = nuevosCli;
+        }
+
+        // 3. CONDICIONES
+        const sheetCond = wb.Sheets['CONDICIONES'];
+        if (sheetCond) {
+          const rows = XLSX.utils.sheet_to_json(sheetCond, { defval: '' });
+          const col = (key) => [...new Set(rows.map(r => String(r[key] || '').trim()).filter(Boolean))];
+          if (col('SUCURSAL').length) catalogoCondiciones.sucursales = col('SUCURSAL');
+          if (col('TIEMPO DE ENTREGA').length) catalogoCondiciones.tiemposEntrega = col('TIEMPO DE ENTREGA');
+          if (col('LAB').length) catalogoCondiciones.lab = col('LAB');
+          if (col('CONDICIONES DE PAGO').length) catalogoCondiciones.condicionesPago = col('CONDICIONES DE PAGO');
+          if (col('MONEDA').length) catalogoCondiciones.monedas = col('MONEDA');
+          if (col('VIGENCIA DE COTIZACIÓN').length) catalogoCondiciones.vigencias = col('VIGENCIA DE COTIZACIÓN');
+          if (col('OBSERVACIONES').length) catalogoCondiciones.observaciones = col('OBSERVACIONES');
+          if (col('GARANTÍAS').length) catalogoCondiciones.garantias = col('GARANTÍAS');
+        }
+
+        inicializarUI();
+        seleccionarClienteExcel();
+        mostrarToast(`Excel cargado: ${catalogoProductos.length} productos, ${catalogoClientes.length} clientes.`);
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    function descargarPlantillaExcel() {
+      const wb = XLSX.utils.book_new();
+
+      const wsPrecios = XLSX.utils.json_to_sheet(catalogoProductos.map(p => ({
+        'CÓDIGO': p.codigo,
+        'DIVISIÓN': p.division,
+        'DESCRIPCIÓN': p.descripcion,
+        'UNIDAD DE MEDIDA': p.unidad,
+        'PRECIO': p.precio,
+        'IVA': +(p.precio * p.tasaIva).toFixed(4),
+        'SUB-TOTAL': +(p.precio * (1 + p.tasaIva)).toFixed(4),
+        'MONEDA': p.moneda,
+        'STOCK': p.stock ?? ''
+      })));
+
+      const wsClientes = XLSX.utils.json_to_sheet(catalogoClientes.map(c => ({
+        'CLIENTE': c.cliente,
+        'ATENCIÓN': c.atencion,
+        'CIUDAD': c.ciudad,
+        'ESTADO': c.estado,
+        'PRESENTADO POR': c.presentadoPor,
+        'RFC': c.rfc || '',
+        'CORREO': c.correo || ''
+      })));
+
+      const maxLen = Math.max(
+        catalogoCondiciones.sucursales.length,
+        catalogoCondiciones.tiemposEntrega.length,
+        catalogoCondiciones.lab.length,
+        catalogoCondiciones.condicionesPago.length,
+        catalogoCondiciones.monedas.length,
+        catalogoCondiciones.vigencias.length,
+        catalogoCondiciones.observaciones.length,
+        catalogoCondiciones.garantias.length
+      );
+      const condRows = [];
+      for (let i = 0; i < maxLen; i++) {
+        condRows.push({
+          'SUCURSAL': catalogoCondiciones.sucursales[i] || '',
+          'TIEMPO DE ENTREGA': catalogoCondiciones.tiemposEntrega[i] || '',
+          'LAB': catalogoCondiciones.lab[i] || '',
+          'CONDICIONES DE PAGO': catalogoCondiciones.condicionesPago[i] || '',
+          'MONEDA': catalogoCondiciones.monedas[i] || '',
+          'VIGENCIA DE COTIZACIÓN': catalogoCondiciones.vigencias[i] || '',
+          'OBSERVACIONES': catalogoCondiciones.observaciones[i] || '',
+          'GARANTÍAS': catalogoCondiciones.garantias[i] || ''
+        });
+      }
+      const wsCond = XLSX.utils.json_to_sheet(condRows);
+
+      XLSX.utils.book_append_sheet(wb, wsPrecios, 'LISTA DE PRECIOS');
+      XLSX.utils.book_append_sheet(wb, wsClientes, 'CLIENTES');
+      XLSX.utils.book_append_sheet(wb, wsCond, 'CONDICIONES');
+
+      XLSX.writeFile(wb, 'LISTAS_DE_PRECIO_NS_EXPRESS_SISTEMA.xlsx');
+      mostrarToast("Archivo Excel descargado con estructura NS EXPRESS.");
+    }
+
+    // =========================================================================
+    // DESCARGA PDF TAMAÑO CARTA Y ENVÍO RÁPIDO A BANDEJA DE SALIDA
+    // =========================================================================
+    function descargarPDF() {
+      const st = cotizaciones[versionActual];
+      const elemento = document.getElementById('cotizacionPDF');
+      const opciones = {
+        margin: 0,
+        filename: `${st.folio}_${st.clienteNombre.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+      };
+      html2pdf().set(opciones).from(elemento).save();
+      mostrarToast(`Descargando PDF: ${st.folio}`);
+    }
+
+    function enviarPorCorreo(letra) {
+      const st = cotizaciones[letra];
+      const correo = (st.clienteCorreo || document.getElementById('clienteCorreo').value || '').trim();
+      const tot = calcularTotales(st);
+
+      const detalleLineas = st.partidas.map(p =>
+        `- (${p.cantidad} ${p.unidad}) [${p.codigo}] ${p.descripcion}: ${fmtMoney(p.precio * p.cantidad)}`
+      ).join('\n');
+
+      const asunto = `Cotización ${letra} (${st.folio}) - ${st.empresaNombre} | ${st.clienteNombre}`;
+      const cuerpo =
+`Estimado(a) ${st.clienteAtencion || st.clienteNombre},
+
+Por medio de la presente le hacemos llegar nuestra Cotización ${letra} (Folio: ${st.folio}) emitida por ${st.empresaNombre}.
+
+DATOS DEL CLIENTE:
+- Cliente: ${st.clienteNombre}
+- RFC / Constancia: ${st.clienteRfc || 'Por confirmar'}
+- Ubicación: ${st.clienteUbicacion}
+
+PARTIDAS COTIZADAS:
+${detalleLineas || '(Sin partidas registradas)'}
+
+RESUMEN ECONÓMICO (${st.moneda}):
+- Subtotal: ${fmtMoney(tot.subtotal)}
+${st.descuento > 0 ? `- Descuento aplicado (${st.descuento}%): -${fmtMoney(tot.descuentoMonto)}\n` : ''}- IVA: ${fmtMoney(tot.ivaTotal)}
+- TOTAL: ${fmtMoney(tot.total)}
+
+CONDICIONES COMERCIALES:
+- Tiempo de entrega: ${st.tiempoEntrega}
+- L.A.B.: ${st.lab}
+- Condiciones de pago: ${st.pago}
+- Vigencia: ${st.vigencia}
+
+Quedamos a sus órdenes.
+Atentamente,
+${st.presentadoPor || 'Ejecutivo Comercial'}
+${st.empresaNombre}`;
+
+      const mailtoUrl = `mailto:${encodeURIComponent(correo)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+      window.location.href = mailtoUrl;
+      mostrarToast(`Abriendo bandeja de salida para Cotización ${letra}...`);
+    }
+
+    // Arrancar sistema al cargar la ventana
+    window.onload = function() {
+      inicializarUI();
+    };
+  </script>
+</body>
+</html>
