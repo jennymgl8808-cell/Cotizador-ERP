@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cotizador Comercial Interactivo</title>
+  <!-- Tailwind CSS para diseño responsivo y moderno -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter para alta legibilidad -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Estilos específicos para la impresión / Guardar como PDF */
+    @media print {
+      @page {
+        size: letter portrait;
+        margin: 0.4in;
+      }
+      body {
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-container {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Notificación Toast Flotante (Reemplaza a alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+  <!-- Modal de Confirmación Personalizado para Limpiar -->
+  <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 transform transition-all">
+      <div class="flex items-center gap-3 text-amber-600 mb-3">
+        <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-slate-900">¿Limpiar toda la cotización?</h3>
+      </div>
+      <p class="text-sm text-slate-600 mb-6">
+        Se borrarán los datos del cliente y todos los conceptos agregados para iniciar una cotización en blanco.
+      </p>
+      <div class="flex justify-end gap-3">
+        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+          Cancelar
+        </button>
+        <button type="button" onclick="executeReset()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition">
+          Sí, limpiar todo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barra de Navegación Superior -->
+  <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-40 border-b-4 border-indigo-500 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-extrabold text-lg shadow-inner">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">Cotizador Comercial</h1>
+          <p class="text-xs text-slate-400">Generador rápido de presupuestos y propuestas</p>
+        </div>
+      </div>
+
+      <!-- Botonera de Acciones Principales -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <button type="button" onclick="openConfirmModal()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          <span>Limpiar</span>
+        </button>
+
+        <button type="button" onclick="copySummaryToClipboard()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+          <span>Copiar Resumen</span>
+        </button>
+
+        <button type="button" onclick="downloadTextSummary()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          <span class="hidden sm:inline">Descargar TXT</span>
+        </button>
+
+        <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-950/50 flex items-center gap-2 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          <span>Imprimir / Guardar PDF</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal (2 Columnas en escritorio: Editor | Vista Previa) -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- COLUMNA IZQUIERDA: PANEL DE EDICIÓN -->
+    <section class="lg:col-span-5 flex flex-col gap-5 no-print">
+
+      <!-- Tarjeta 1: Identidad de la Empresa (Sin datos fiscales) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-slate-50 px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center font-bold">1</span>
+            Encabezado y Folio
+          </h2>
+          <span class="text-[11px] font-medium text-slate-400">Sin datos fiscales</span>
+        </div>
+        <div class="p-5 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="inp-brand" class="block text-xs font-semibold text-slate-600 mb-1">Nombre Comercial / Negocio</label>
+              <input type="text" id="inp-brand" value="Soluciones Comerciales" oninput="updatePreview()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition" />
+            </div>
+            <div>
+              <label for="inp-tagline" class="block text-xs font-semibold text-slate-600 mb-1">Teléfono / Web de Contacto</label>
+              <input type="text" id="inp-tagline" value="Tel. (33) 1234-5678 · contacto@empresa.com" oninput="updatePreview()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label for="inp-folio" class="block text-xs font-semibold text-slate-600 mb-1">Folio</label>
+              <input type="text" id="inp-folio" value="COT-104" oninput="updatePreview()" class="w-full px-3 py-2 text-sm font-semibold text-indigo-700 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition" />
+            </div>
+            <div>
+              <label for="inp-date" class="block text-xs font-semibold text-slate-600 mb-1">Fecha</label>
+              <input type="date" id="inp-date" onchange="updatePreview()" class="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition" />
+            </div>
+            <div>
+              <label for="inp-validity" class="block text-xs font-semibold text-slate-600 mb-1">Vigencia</label>
+              <select id="inp-validity" onchange="updatePreview()" class="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition bg-white">
+                <option value="7 días">7 días</option>
+                <option value="15 días" selected>15 días</option>
+                <option value="30 días">30 días</option>
+                <option value="Inmediata">Inmediata</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tarjeta 2: Datos Básicos del Cliente -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-slate-50 px-5 py-3.5 border-b border-slate-200">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center font-bold">2</span>
+            Datos Básicos del Cliente
+          </h2>
+        </div>
+        <div class="p-5 space-y-3.5">
+          <div>
+            <label for="inp-client-name" class="block text-xs font-semibold text-slate-600 mb-1">Nombre del Cliente o Empresa</label>
+            <input type="text" id="inp-client-name" placeholder="Ej. Carlos Mendoza / Corporativo Norte" value="Carlos Mendoza" oninput="updatePreview()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="inp-client-phone" class="block text-xs font-semibold text-slate-600 mb-1">Teléfono / WhatsApp</label>
+              <input type="tel" id="inp-client-phone" placeholder="Ej. 33 9876 5432" value="33 9876 5432" oninput="updatePreview()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition" />
+            </div>
+            <div>
+              <label for="inp-client-email" class="block text-xs font-semibold text-slate-600 mb-1">Correo Electrónico</label>
+              <input type="email" id="inp-client-email" placeholder="cliente@correo.com" value="carlos.mendoza@ejemplo.com" oninput="updatePreview()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tarjeta 3: Impuestos Opcionales, Descuentos y Notas -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-slate-50 px-5 py-3.5 border-b border-slate-200">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center font-bold">3</span>
+            Opciones de Cálculo y Notas
+          </h2>
+        </div>
+        <div class="p-5 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Selector de Descuento -->
+            <div>
+              <label for="inp-discount" class="block text-xs font-semibold text-slate-600 mb-1">Descuento General (%)</label>
+              <div class="relative">
+                <input type="number" id="inp-discount" min="0" max="100" step="1" value="0" oninput="updatePreview()" class="w-full px-3 py-2 pr-8 text-sm rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition" />
+                <span class="absolute right-3 top-2 text-sm font-bold text-slate-400">%</span>
+              </div>
+              <!-- Atajos rápidos de descuento -->
+              <div class="flex gap-1.5 mt-2">
+                <button type="button" onclick="setQuickDiscount(0)" class="flex-1 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-600 transition">0%</button>
+                <button type="button" onclick="setQuickDiscount(5)" class="flex-1 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-600 transition">5%</button>
+                <button type="button" onclick="setQuickDiscount(10)" class="flex-1 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-600 transition">10%</button>
+                <button type="button" onclick="setQuickDiscount(15)" class="flex-1 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-600 transition">15%</button>
+              </div>
+            </div>
+
+            <!-- Opción de IVA -->
+            <div class="flex flex-col justify-between bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-700">Incluir IVA (16%)</span>
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" id="chk-iva" class="sr-only peer" checked onchange="updatePreview()">
+                  <div class="w-10 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                </label>
+              </div>
+              <div class="mt-2 flex items-center gap-2">
+                <label for="inp-iva-rate" class="text-[11px] text-slate-500">Tasa %:</label>
+                <input type="number" id="inp-iva-rate" min="0" max="50" step="1" value="16" oninput="updatePreview()" class="w-16 px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white text-center font-semibold" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Notas y Condiciones -->
+          <div>
+            <label for="inp-notes" class="block text-xs font-semibold text-slate-600 mb-1">Condiciones o Notas Adicionales</label>
+            <textarea id="inp-notes" rows="2" oninput="updatePreview()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition resize-none">Precios sujetos a cambios sin previo aviso. Tiempo de entrega estimado de 3 a 5 días hábiles tras confirmar el pedido.</textarea>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- COLUMNA DERECHA: DOCUMENTO DE COTIZACIÓN (EDITABLE EN TABLA + VISTA PREVIA PDF) -->
+    <section class="lg:col-span-7">
+      <div class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden print-container" id="printable-quote">
+        
+        <!-- Franja Superior Decorativa -->
+        <div class="h-2.5 bg-gradient-to-r from-indigo-600 via-blue-600 to-emerald-500"></div>
+
+        <div class="p-6 sm:p-9 space-y-7">
+          
+          <!-- Encabezado del Documento -->
+          <div class="flex flex-col sm:flex-row justify-between items-start gap-4 pb-6 border-b border-slate-200">
+            <div>
+              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-xs font-bold uppercase tracking-wider mb-2">
+                Propuesta Comercial
+              </div>
+              <h2 id="prev-brand" class="text-2xl font-extrabold text-slate-900 tracking-tight">Soluciones Comerciales</h2>
+              <p id="prev-tagline" class="text-xs sm:text-sm text-slate-500 mt-1">Tel. (33) 1234-5678 · contacto@empresa.com</p>
+            </div>
+
+            <div class="sm:text-right bg-slate-50 px-4 py-3 rounded-xl border border-slate-200/80 w-full sm:w-auto">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Cotización</div>
+              <div id="prev-folio" class="text-lg font-extrabold text-indigo-600">COT-104</div>
+              <div class="mt-1.5 text-xs text-slate-600 space-y-0.5">
+                <div><span class="font-semibold">Fecha:</span> <span id="prev-date">-</span></div>
+                <div><span class="font-semibold">Vigencia:</span> <span id="prev-validity">15 días</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bloque de Cliente -->
+          <div class="bg-slate-50/80 rounded-xl p-4 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Preparado para:</span>
+              <span id="prev-client-name" class="text-base font-bold text-slate-900">Carlos Mendoza</span>
+            </div>
+            <div class="flex flex-wrap gap-4 text-xs text-slate-600">
+              <div id="prev-phone-wrap" class="flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-indigo-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+                <span id="prev-client-phone">33 9876 5432</span>
+              </div>
+              <div id="prev-email-wrap" class="flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-indigo-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                <span id="prev-client-email">carlos.mendoza@ejemplo.com</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabla Interactiva de Conceptos / Productos / Servicios -->
+          <div>
+            <div class="flex items-center justify-between mb-3 no-print">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Conceptos a Cotizar (Edición Directa)</h3>
+              <button type="button" onclick="addItemRow()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm flex items-center gap-1.5 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                <span>Agregar Concepto</span>
+              </button>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                    <th class="py-3 px-3.5 font-semibold w-10 text-center">#</th>
+                    <th class="py-3 px-3 font-semibold">Descripción del Producto o Servicio</th>
+                    <th class="py-3 px-2.5 font-semibold w-24 text-center">Cant.</th>
+                    <th class="py-3 px-3 font-semibold w-32 text-right">Precio Unit.</th>
+                    <th class="py-3 px-3.5 font-semibold w-32 text-right">Importe</th>
+                    <th class="py-3 px-2 font-semibold w-10 text-center no-print"></th>
+                  </tr>
+                </thead>
+                <tbody id="items-tbody" class="divide-y divide-slate-200 text-sm">
+                  <!-- Filas generadas dinámicamente por JavaScript -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sección Inferior: Notas y Desglose de Totales -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-6 pt-2 items-start">
+            
+            <!-- Notas -->
+            <div class="sm:col-span-7 bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Notas y Condiciones</h4>
+              <p id="prev-notes" class="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+                Precios sujetos a cambios sin previo aviso. Tiempo de entrega estimado de 3 a 5 días hábiles tras confirmar el pedido.
+              </p>
+            </div>
+
+            <!-- Totales -->
+            <div class="sm:col-span-5 bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+              <div class="divide-y divide-slate-100 text-sm">
+                <div class="flex justify-between px-4 py-2.5 text-slate-600">
+                  <span>Subtotal:</span>
+                  <span id="tot-subtotal" class="font-semibold text-slate-900">$0.00</span>
+                </div>
+
+                <div id="row-discount" class="hidden flex justify-between px-4 py-2.5 bg-amber-50/70 text-amber-800">
+                  <span id="lbl-discount">Descuento (0%):</span>
+                  <span id="tot-discount" class="font-semibold">-$0.00</span>
+                </div>
+
+                <div id="row-iva" class="flex justify-between px-4 py-2.5 text-slate-600">
+                  <span id="lbl-iva">IVA (16%):</span>
+                  <span id="tot-iva" class="font-semibold text-slate-900">$0.00</span>
+                </div>
+
+                <div class="flex justify-between items-center px-4 py-3.5 bg-slate-900 text-white">
+                  <span class="text-xs font-bold uppercase tracking-wider">Total General</span>
+                  <span id="tot-grand" class="text-lg font-extrabold tracking-tight">$0.00</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Pie del Documento -->
+          <div class="pt-6 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-slate-400">
+            <span>Documento informativo · Cotización comercial sin efectos fiscales</span>
+            <span id="prev-footer-brand" class="font-semibold text-slate-500">Soluciones Comerciales</span>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // Estado central de la aplicación con 3 conceptos iniciales de ejemplo
+    let items = [
+      { id: 1, description: 'Servicio de Consultoría e Implementación', qty: 1, price: 4500.00 },
+      { id: 2, description: 'Paquete de Equipamiento Estándar', qty: 2, price: 1850.00 },
+      { id: 3, description: 'Soporte Técnico y Capacitación (Horas)', qty: 4, price: 450.00 }
+    ];
+    let nextId = 4;
+
+    // Formateador de moneda en Pesos (MXN / formato estándar $1,234.56)
+    function formatCurrency(amount) {
+      const val = Number(amount) || 0;
+      return val.toLocaleString('es-MX', {
+        style: 'currency',
+        currency: 'MXN',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    // Mostrar notificaciones flotantes no intrusivas
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass = type === 'success' ? 'bg-slate-900 border-emerald-500' : 'bg-slate-900 border-indigo-500';
+      toast.className = `${bgClass} text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-xl border-l-4 flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0`;
+      toast.innerHTML = `
+        <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // Inicialización al cargar el DOM
+    function init() {
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('inp-date').value = today;
+      renderTable();
+      updatePreview();
+    }
+
+    // Renderizar filas de la tabla de conceptos
+    function renderTable() {
+      const tbody = document.getElementById('items-tbody');
+
+      if (items.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-8 px-4 text-center text-slate-400 text-sm">
+              No hay conceptos en la cotización. Haz clic en <strong>"+ Agregar Concepto"</strong> para comenzar.
+            </td>
+          </tr>
+        `;
+        calculateTotals();
+        return;
+      }
+
+      tbody.innerHTML = items.map((item, index) => {
+        const lineTotal = (Number(item.qty) || 0) * (Number(item.price) || 0);
+        return `
+          <tr class="hover:bg-slate-50/80 transition group">
+            <td class="py-2.5 px-3.5 text-center font-semibold text-slate-400 text-xs">${index + 1}</td>
+            <td class="py-2 px-3">
+              <input 
+                type="text" 
+                value="${escapeHtml(item.description)}" 
+                placeholder="Escribe el producto o servicio..."
+                oninput="updateItem(${item.id}, 'description', this.value)"
+                class="w-full bg-transparent border border-transparent hover:border-slate-300 focus:border-indigo-500 focus:bg-white rounded-lg px-2 py-1.5 text-sm font-medium text-slate-800 outline-none transition"
+              />
+            </td>
+            <td class="py-2 px-2.5 text-center">
+              <input 
+                type="number" 
+                min="0" 
+                step="any" 
+                value="${item.qty}" 
+                oninput="updateItem(${item.id}, 'qty', this.value)"
+                class="w-full text-center bg-transparent border border-transparent hover:border-slate-300 focus:border-indigo-500 focus:bg-white rounded-lg px-1.5 py-1.5 text-sm font-semibold text-slate-800 outline-none transition"
+              />
+            </td>
+            <td class="py-2 px-3 text-right">
+              <input 
+                type="number" 
+                min="0" 
+                step="0.01" 
+                value="${item.price}" 
+                oninput="updateItem(${item.id}, 'price', this.value)"
+                class="w-full text-right bg-transparent border border-transparent hover:border-slate-300 focus:border-indigo-500 focus:bg-white rounded-lg px-2 py-1.5 text-sm font-medium text-slate-800 outline-none transition"
+              />
+            </td>
+            <td id="line-total-${item.id}" class="py-2.5 px-3.5 text-right font-bold text-slate-900 whitespace-nowrap">
+              ${formatCurrency(lineTotal)}
+            </td>
+            <td class="py-2 px-2 text-center no-print">
+              <button 
+                type="button" 
+                onclick="removeItem(${item.id})" 
+                title="Eliminar fila"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      calculateTotals();
+    }
+
+    // Escapar comillas para inputs HTML seguros
+    function escapeHtml(text) {
+      return String(text || '')
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Agregar nueva fila de concepto
+    function addItemRow() {
+      items.push({
+        id: nextId++,
+        description: '',
+        qty: 1,
+        price: 0
+      });
+      renderTable();
+      // Enfocar el nuevo campo de descripción automáticamente
+      const inputs = document.querySelectorAll('#items-tbody input[type="text"]');
+      if (inputs.length > 0) {
+        inputs[inputs.length - 1].focus();
+      }
+    }
+
+    // Actualizar valores de una fila sin perder el foco del cursor
+    function updateItem(id, field, value) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+
+      if (field === 'description') {
+        item.description = value;
+      } else if (field === 'qty') {
+        item.qty = Math.max(0, parseFloat(value) || 0);
+      } else if (field === 'price') {
+        item.price = Math.max(0, parseFloat(value) || 0);
+      }
+
+      const lineCell = document.getElementById(`line-total-${id}`);
+      if (lineCell) {
+        lineCell.textContent = formatCurrency(item.qty * item.price);
+      }
+      calculateTotals();
+    }
+
+    // Eliminar fila de concepto
+    function removeItem(id) {
+      items = items.filter(i => i.id !== id);
+      renderTable();
+    }
+
+    // Aplicar porcentaje de descuento rápido
+    function setQuickDiscount(pct) {
+      document.getElementById('inp-discount').value = pct;
+      updatePreview();
+    }
+
+    // Calcular Subtotal, Descuento, IVA opcional y Total General
+    function calculateTotals() {
+      const subtotal = items.reduce((acc, item) => acc + ((Number(item.qty) || 0) * (Number(item.price) || 0)), 0);
+      
+      const discountPct = Math.min(100, Math.max(0, parseFloat(document.getElementById('inp-discount').value) || 0));
+      const discountAmount = subtotal * (discountPct / 100);
+      const afterDiscount = subtotal - discountAmount;
+
+      const applyIva = document.getElementById('chk-iva').checked;
+      const ivaRate = Math.max(0, parseFloat(document.getElementById('inp-iva-rate').value) || 0);
+      const ivaAmount = applyIva ? afterDiscount * (ivaRate / 100) : 0;
+
+      const grandTotal = afterDiscount + ivaAmount;
+
+      // Actualizar DOM
+      document.getElementById('tot-subtotal').textContent = formatCurrency(subtotal);
+
+      const rowDiscount = document.getElementById('row-discount');
+      if (discountPct > 0) {
+        rowDiscount.classList.remove('hidden');
+        document.getElementById('lbl-discount').textContent = `Descuento (${discountPct}%):`;
+        document.getElementById('tot-discount').textContent = `-${formatCurrency(discountAmount)}`;
+      } else {
+        rowDiscount.classList.add('hidden');
+      }
+
+      const rowIva = document.getElementById('row-iva');
+      if (applyIva) {
+        rowIva.classList.remove('hidden');
+        document.getElementById('lbl-iva').textContent = `IVA (${ivaRate}%):`;
+        document.getElementById('tot-iva').textContent = formatCurrency(ivaAmount);
+      } else {
+        rowIva.classList.add('hidden');
+      }
+
+      document.getElementById('tot-grand').textContent = formatCurrency(grandTotal);
+
+      return { subtotal, discountPct, discountAmount, applyIva, ivaRate, ivaAmount, grandTotal };
+    }
+
+    // Sincronizar campos del panel izquierdo con la vista previa del documento
+    function updatePreview() {
+      const brand = document.getElementById('inp-brand').value.trim() || 'Mi Empresa';
+      const tagline = document.getElementById('inp-tagline').value.trim();
+      const folio = document.getElementById('inp-folio').value.trim() || 'COT-001';
+      const validity = document.getElementById('inp-validity').value;
+      const rawDate = document.getElementById('inp-date').value;
+
+      document.getElementById('prev-brand').textContent = brand;
+      document.getElementById('prev-footer-brand').textContent = brand;
+      document.getElementById('prev-tagline').textContent = tagline;
+      document.getElementById('prev-folio').textContent = folio;
+      document.getElementById('prev-validity').textContent = validity;
+
+      if (rawDate) {
+        const [y, m, d] = rawDate.split('-');
+        document.getElementById('prev-date').textContent = `${d}/${m}/${y}`;
+      }
+
+      // Cliente (sin datos fiscales)
+      const clientName = document.getElementById('inp-client-name').value.trim() || 'Cliente General';
+      const clientPhone = document.getElementById('inp-client-phone').value.trim();
+      const clientEmail = document.getElementById('inp-client-email').value.trim();
+
+      document.getElementById('prev-client-name').textContent = clientName;
+      
+      const phoneWrap = document.getElementById('prev-phone-wrap');
+      if (clientPhone) {
+        phoneWrap.classList.remove('hidden');
+        document.getElementById('prev-client-phone').textContent = clientPhone;
+      } else {
+        phoneWrap.classList.add('hidden');
+      }
+
+      const emailWrap = document.getElementById('prev-email-wrap');
+      if (clientEmail) {
+        emailWrap.classList.remove('hidden');
+        document.getElementById('prev-client-email').textContent = clientEmail;
+      } else {
+        emailWrap.classList.add('hidden');
+      }
+
+      // Notas
+      const notes = document.getElementById('inp-notes').value.trim();
+      document.getElementById('prev-notes').textContent = notes || 'Sin notas adicionales.';
+
+      calculateTotals();
+    }
+
+    // Generar texto plano estructurado para copiar o descargar
+    function buildSummaryText() {
+      const brand = document.getElementById('inp-brand').value.trim() || 'Cotización';
+      const folio = document.getElementById('inp-folio').value.trim() || 'COT-001';
+      const dateStr = document.getElementById('prev-date').textContent;
+      const validity = document.getElementById('inp-validity').value;
+      const clientName = document.getElementById('inp-client-name').value.trim() || 'Cliente';
+      const clientPhone = document.getElementById('inp-client-phone').value.trim();
+      const clientEmail = document.getElementById('inp-client-email').value.trim();
+      const notes = document.getElementById('inp-notes').value.trim();
+      const totals = calculateTotals();
+
+      let lines = [
+        `==================================================`,
+        `COTIZACIÓN COMERCIAL: ${folio}`,
+        `EMPRESA: ${brand}`,
+        `FECHA: ${dateStr} | VIGENCIA: ${validity}`,
+        `==================================================`,
+        `CLIENTE: ${clientName}`
+      ];
+
+      if (clientPhone) lines.push(`TELÉFONO: ${clientPhone}`);
+      if (clientEmail) lines.push(`CORREO: ${clientEmail}`);
+
+      lines.push(`--------------------------------------------------`);
+      lines.push(`CONCEPTOS COTIZADOS:`);
+
+      if (items.length === 0) {
+        lines.push(`  (Sin conceptos registrados)`);
+      } else {
+        items.forEach((item, idx) => {
+          const desc = item.description.trim() || 'Concepto sin descripción';
+          const imp = formatCurrency(item.qty * item.price);
+          lines.push(`  ${idx + 1}. ${desc}`);
+          lines.push(`     Cantidad: ${item.qty} x ${formatCurrency(item.price)} = ${imp}`);
+        });
+      }
+
+      lines.push(`--------------------------------------------------`);
+      lines.push(`SUBTOTAL: ${formatCurrency(totals.subtotal)}`);
+      if (totals.discountPct > 0) {
+        lines.push(`DESCUENTO (${totals.discountPct}%): -${formatCurrency(totals.discountAmount)}`);
+      }
+      if (totals.applyIva) {
+        lines.push(`IVA (${totals.ivaRate}%): ${formatCurrency(totals.ivaAmount)}`);
+      }
+      lines.push(`TOTAL GENERAL: ${formatCurrency(totals.grandTotal)}`);
+      lines.push(`==================================================`);
+
+      if (notes) {
+        lines.push(`NOTAS: ${notes}`);
+      }
+
+      return lines.join('\n');
+    }
+
+    // Copiar resumen al portapapeles (compatible con iFrame mediante execCommand)
+    function copySummaryToClipboard() {
+      const text = buildSummaryText();
+      const tempArea = document.createElement('textarea');
+      tempArea.value = text;
+      tempArea.style.position = 'fixed';
+      tempArea.style.left = '-9999px';
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Resumen de cotización copiado al portapapeles');
+      } catch (err) {
+        showToast('No se pudo copiar automáticamente', 'info');
+      }
+      document.body.removeChild(tempArea);
+    }
+
+    // Descargar resumen como archivo .txt
+    function downloadTextSummary() {
+      const text = buildSummaryText();
+      const folio = (document.getElementById('inp-folio').value.trim() || 'Cotizacion').replace(/[^a-zA-Z0-9-_]/g, '_');
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${folio}_Resumen.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Archivo de resumen descargado');
+    }
+
+    // Control del modal de confirmación para limpiar
+    function openConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function executeReset() {
+      document.getElementById('inp-client-name').value = '';
+      document.getElementById('inp-client-phone').value = '';
+      document.getElementById('inp-client-email').value = '';
+      document.getElementById('inp-discount').value = 0;
+      document.getElementById('inp-notes').value = '';
+      items = [{ id: nextId++, description: '', qty: 1, price: 0 }];
+      renderTable();
+      updatePreview();
+      closeConfirmModal();
+      showToast('Cotización limpiada y lista para nuevo cliente');
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
